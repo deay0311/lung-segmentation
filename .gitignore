@@ -1,0 +1,35 @@
+
+# Montgomery CXR dataset
+/data/MontgomerySet/
+/data/processed/
+/data/Montgomery_Validation/
+/data/split_backup/
+/data/processed_patient_safe/
+/data/splits_patient_safe/
+
+# Generated image files
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.tif
+*.tiff
+
+# Model weights
+*.pth
+*.pt
+*.ckpt
+*.onnx
+
+# Python environment
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Development files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
