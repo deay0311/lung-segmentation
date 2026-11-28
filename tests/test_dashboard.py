@@ -50,7 +50,18 @@ def test_model_states(project, count):
     for model in MODELS[:count]:
         publish(root, model)
     client = create_app(config).test_client()
-    assert client.get("/").status_code == 200
+    page = client.get("/")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert "Lung Segmentation Analysis" in html
+    assert html.count('class="status status-ready"') == count
+    assert html.count('class="status status-missing"') == len(MODELS) - count
+    assert ("<progress" in html) == bool(count)
+    if not count:
+        assert "결과 대기 중" in html
+        assert 'data-overlay=' not in html
+        assert '/api/image/original/b.png' in html
+        assert '/api/image/ground_truth/b.png' in html
     status = client.get("/api/status").json
     assert status["image_count"] == 2
     assert status["model_count"] == 3
@@ -164,6 +175,13 @@ def test_case_and_model_selection(project):
     assert '/api/image/classical_error/a.png' in second
     assert '/api/image/ground_truth/a.png' in second
     assert "0.4000" in second and "0.2500" in second
+    assert second.count('data-overlay="prediction"') == 2
+    assert second.count('data-overlay="error"') == 2
+    assert 'id="overlay-opacity" type="range" min="0" max="100" value="50"' in second
+    failures = page(image="a.png", model="unet", sort="iou_asc").split('id="failures"', 1)[1]
+    assert 'aria-current="true"' in failures
+    assert "IoU 하위 2장" in failures and "FN이 더 많음" in failures
+    assert failures.index(">a.png</a>") < failures.index(">b.png</a>")
     rows = second.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
     assert rows.index(">a.png</a>") < rows.index(">b.png</a>")
     assert client.get("/api/images/a.png/metrics").json["models"]["unet"]["fn"] == 2

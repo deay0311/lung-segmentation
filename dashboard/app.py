@@ -16,10 +16,7 @@ SORTS = {
     "iou_asc": ("IoU 낮은 순", "iou", False),
     "iou_desc": ("IoU 높은 순", "iou", True),
 }
-PANELS = (
-    ("prediction", "예측 마스크"), ("error", "FP/FN 오류 지도"),
-    ("overlay", "오류 오버레이"), ("classification", "전체 분류 지도"),
-)
+PANEL_KINDS = ("prediction", "error", "overlay", "classification")
 
 
 def create_app(config=None):
@@ -62,17 +59,19 @@ def create_app(config=None):
         position = names.index(filename) if filename else -1
         model_rows = metrics.get(model, {})
         rows = [model_rows[name] for name in names if name in model_rows]
-        lowest = sorted(rows, key=lambda row: row["dice"])[:5]
+        failure_metric = "iou" if sort.startswith("iou_") else "dice"
+        lowest = sorted(rows, key=lambda row: row[failure_metric])[:5]
         _, key, reverse = SORTS[sort]
         if key:
             rows.sort(key=lambda row: row[key], reverse=reverse)
         panels = {
-            current: [(label, asset_url(f"{current}_{kind}", filename)) for kind, label in PANELS]
+            current: {kind: asset_url(f"{current}_{kind}", filename) for kind in PANEL_KINDS}
             for current in (model, compare) if current
         }
         return render_template(
             "index.html", data=data, filename=filename, model=model, compare=compare,
             sort=sort, sorts=SORTS, rows=rows, lowest=lowest, panels=panels,
+            failure_metric=failure_metric,
             previous=names[position - 1] if position > 0 else None,
             following=names[position + 1] if 0 <= position < len(names) - 1 else None,
             position=position + 1,

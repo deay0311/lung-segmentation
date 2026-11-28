@@ -23,15 +23,16 @@ python -m dashboard.app
 
 ## 기능과 파일
 
-- 모델별 평균 Dice·IoU, 표준편차, 평가 건수 및 지표 전환 그래프
-- 영상·모델 선택, 이전·다음 탐색, 원본·정답과 예측·오류 지도·오버레이·전체 분류 지도 표시
+- 모델별 결과 없음·준비 완료·오류 상태와 평균 Dice·IoU, 표준편차, 평가 건수, 0~1 비교 그래프
+- 영상·모델 선택, 이전·다음 탐색, 원본·정답·예측 마스크와 전체 분류 지도 조회 및 확대
+- 저장된 예측 마스크와 FP/FN 오류 지도를 사용한 실시간 오버레이. 불투명도는 0~100%, 초기값은 50%입니다.
 - 같은 테스트 목록에서 평가된 두 모델의 한 영상 비교
-- 테스트 목록 기본 순서와 파일명·Dice·IoU 정렬, Dice 하위 5장의 FP·FN 픽셀 수
+- 파일명·Dice·IoU 정렬과 Dice 또는 IoU 하위 5장의 점수, FP·FN 픽셀 수 비교
 - `/api/status`, `/api/models`, `/api/summary`, `/api/images`, `/api/images/<filename>/metrics`, `/api/image/<kind>/<filename>` 조회 API
 
 `app.py`는 Flask 팩토리와 라우트, `config.py`는 서버 측 데이터셋 경로 기본값, `data_loader.py`는 평가 파일 검증과 이미지 경로 확인을 담당합니다. 추후 다른 데이터셋을 연결할 때 팩토리에 테스트 목록, 이미지·마스크 및 결과 경로와 데이터셋 메타데이터를 지정할 수 있습니다.
 
-`legacy/`의 IPS 예제에서 Flask–Jinja 정적 자원 연결 방식과 패널 배치 방식을 참고했습니다. 새 화면은 로컬 CSS와 JavaScript를 사용합니다.
+화면은 로컬 CSS와 JavaScript를 사용합니다. 오버레이 불투명도 변경과 이미지 확대에는 브라우저 JavaScript가 필요합니다.
 
 ## 테스트
 
