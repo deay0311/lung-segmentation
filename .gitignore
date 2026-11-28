@@ -33,3 +33,16 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+/data/ShenzhenSet/
+
+# Generated evaluation results
+/results/evaluation/
+
+# Shenzhen processed dataset
+/data/processed_shenzhen/
+
+# Shenzhen validation outputs
+/data/Shenzhen_Validation/
+
+# Shenzhen split files (pending instructor approval)
+/data/splits_shenzhen/
