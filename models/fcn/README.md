@@ -89,7 +89,7 @@ python models/fcn/run_fcn.py --tag dice_s44 --dice-loss --seed 44
 | 실험 | Val Dice | Test Dice | Test IoU |
 | :--- | :---: | :---: | :---: |
 | `baseline` | 0.9720 | 0.9763 | 0.9538 |
-| `aug` | **0.9734** | **0.9781** | **0.9573** |
+| `aug` | **0.9733** | **0.9780** | **0.9571** |
 | `dice` | 0.9715 | 0.9775 | 0.9561 |
 
 - 파라미터 수: 32,946,753 (aux head 제외), 추론 시간 약 6~7 ms/장 (RTX 4070 SUPER, 시드 9회 평균 6.5 ms)
