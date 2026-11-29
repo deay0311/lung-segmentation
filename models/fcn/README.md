@@ -93,7 +93,7 @@ python models/fcn/run_fcn.py --tag dice_s44 --dice-loss --seed 44
 | `dice` | 0.9715 | 0.9775 | 0.9561 |
 
 - 파라미터 수: 32,946,753 (aux head 제외), 추론 시간 약 6~7 ms/장 (RTX 4070 SUPER, 시드 9회 평균 6.5 ms)
-- 증강(aug)이 Val·Test 모두에서 가장 높고 시드 간 변동도 가장 작았다 (Test Dice +0.0018 vs baseline).
+- 증강(aug)이 Val·Test 모두에서 가장 높고 시드 간 변동도 가장 작았다 (Test Dice +0.0017 vs baseline).
 - Dice loss는 +0.0012로 baseline의 시드 변동 범위(±0.0016) 안이어서 효과가 뚜렷하다고 보기 어렵다.
 - baseline이 이미 높아 개선 폭은 작고, Test가 21장이라 차이는 참고용이다.
 
