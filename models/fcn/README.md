@@ -20,7 +20,7 @@ Montgomery CXR 데이터셋(256×256, Train 96 / Val 21 / Test 21)에서 사전�
 프로젝트 최상위 폴더에서 실행한다.
 
 ```bash
-# baseline (결과가 results/fcn/ 공식 경로에도 자동 동기화됨)
+# baseline
 python models/fcn/run_fcn.py --tag baseline
 python models/fcn/run_fcn.py --tag baseline_s43 --seed 43
 python models/fcn/run_fcn.py --tag baseline_s44 --seed 44
@@ -48,7 +48,8 @@ python models/fcn/run_fcn.py --tag dice_s44 --dice-loss --seed 44
 | `--aug` | 꺼짐 | 학습 데이터 증강 (±10° 회전, 밝기·대비 0.9~1.1배, 각 50%) |
 | `--dice-loss` | 꺼짐 | 손실을 0.5·BCE + 0.5·Dice loss로 변경 |
 | `--imagenet-norm` | 꺼짐 | 모델 앞단에 ImageNet 정규화 적용 (실험에서는 사용하지 않음) |
-| `--submit` | 꺼짐 | 해당 결과를 팀 공통 경로 `results/fcn/`으로 복사 |
+| `--overwrite` | 꺼짐 | 같은 `--tag`의 기존 결과(예측 PNG 등) 덮어쓰기 허용. 없으면 기존 결과가 있을 때 학습 전에 중단한다. |
+| `--submit` | 꺼짐 | 이 옵션을 줄 때만 해당 결과를 팀 공통 경로 `results/fcn/predictions/`로 복사한다. (예측 21장이 모두 있을 때만 갱신) |
 
 ## 학습 설정 (공통)
 
@@ -63,6 +64,7 @@ python models/fcn/run_fcn.py --tag dice_s44 --dice-loss --seed 44
 - 구현: torchvision `fcn_resnet50` (ResNet-50 백본), COCO(VOC 21클래스) 사전학습 가중치 사용
 - 출력 해상도: 모델 내부에서 bilinear 보간으로 입력 크기(256×256)에 맞춘다.
 - 이진 마스크: sigmoid 후 임계값 0.5 이상을 폐(255)로 변환한다. 임계값은 기본값 0.5로 고정했고 튜닝하지 않았다.
+- 학습 시작 전에 `data/processed`의 Train/Val/Test가 `data/splits`의 고정 목록(96/21/21)과 정확히 일치하는지, 분할 간 겹침이 없는지 검사한다. 어긋나면 학습하지 않고 중단한다.
 - 모델 선택(체크포인트, 개선 방법)은 Validation Dice로 했고, Test는 최종 평가에만 사용했다.
 - 같은 시드라도 GPU 연산 특성상 결과가 소폭 달라질 수 있어 시드 3개의 평균으로 비교했다.
 
@@ -75,7 +77,7 @@ python models/fcn/run_fcn.py --tag dice_s44 --dice-loss --seed 44
 - `fcn_per_image.csv` : Test 이미지별 Dice·IoU
 - `best_fcn.pth` : 최고 Val Dice 체크포인트
 
-팀 공통 제출 경로 `results/fcn/predictions/`에는 최종으로 정해진 결과만 둔다. (`--submit` 또는 수동 복사)
+팀 공통 제출 경로 `results/fcn/predictions/`에는 최종으로 정해진 결과만 둔다. (`--submit` 또는 수동 복사). `--submit`을 주지 않으면 이 경로는 바뀌지 않는다.
 
 ## 측정 기준
 

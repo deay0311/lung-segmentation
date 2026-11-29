@@ -111,6 +111,70 @@ def dice_loss_fn(logits, targets, eps=1e-6):
     return 1.0 - dice.mean()
 
 
+EXPECTED_SPLIT_COUNTS = {"train": 96, "val": 21, "test": 21}
+
+
+def read_split_list(path):
+    """data/splits/*.txt 에서 파일명을 읽는다. 확장자(.png) 유무와 관계없이 비교하도록 stem만 사용."""
+    if not Path(path).exists():
+        raise SystemExit(f"[오류] 분할 목록 파일이 없습니다: {path}")
+    names = []
+    with open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            text = line.strip()
+            if not text or text.startswith("#"):
+                continue
+            names.append(Path(text).stem)
+    return names
+
+
+def list_pngs(directory):
+    if not Path(directory).exists():
+        raise SystemExit(f"[오류] 폴더가 없습니다: {directory}")
+    return [Path(f).stem for f in os.listdir(directory) if f.lower().endswith(".png")]
+
+
+def verify_splits(data_root, splits_dir):
+    """학습 시작 전, data/processed 의 split 이 data/splits 고정 목록과 일치하는지 검사한다."""
+    problems = []
+    split_sets = {}
+
+    for name, expected in EXPECTED_SPLIT_COUNTS.items():
+        listed = read_split_list(Path(splits_dir) / f"{name}.txt")
+        images = list_pngs(Path(data_root) / name / "images")
+        masks = list_pngs(Path(data_root) / name / "masks")
+
+        if len(listed) != len(set(listed)):
+            problems.append(f"{name}: 분할 목록에 중복 파일명이 있습니다.")
+        if len(listed) != expected:
+            problems.append(f"{name}: 분할 목록 {len(listed)}장 (기대 {expected}장)")
+
+        listed_set, image_set, mask_set = set(listed), set(images), set(masks)
+        if listed_set != image_set:
+            only_list = sorted(listed_set - image_set)[:5]
+            only_dir = sorted(image_set - listed_set)[:5]
+            problems.append(f"{name}: 목록과 images 폴더가 다릅니다. 목록에만 있음={only_list}, 폴더에만 있음={only_dir}")
+        if image_set != mask_set:
+            problems.append(f"{name}: images 와 masks 파일명이 일치하지 않습니다.")
+
+        split_sets[name] = listed_set
+
+    names = list(split_sets)
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            overlap = split_sets[names[i]] & split_sets[names[j]]
+            if overlap:
+                problems.append(f"{names[i]}/{names[j]} 사이에 겹치는 파일이 있습니다: {sorted(overlap)[:5]}")
+
+    if problems:
+        msg = "\n".join(f"  - {p}" for p in problems)
+        raise SystemExit(f"[오류] 데이터 분할 검증 실패:\n{msg}")
+
+    counts = {k: len(v) for k, v in split_sets.items()}
+    print(f"[검증] 데이터 분할이 data/splits 고정 목록과 일치합니다. (Train {counts['train']}, Val {counts['val']}, Test {counts['test']}, 겹침 없음)")
+    return counts
+
+
 def compute_batch_metrics(probs, targets, threshold=0.5, eps=1e-6):
     preds = (probs >= threshold).float()
     preds_flat = preds.view(preds.size(0), -1)
@@ -157,11 +221,16 @@ def parse_args():
     parser.add_argument("--aug", action="store_true", help="학습 데이터 증강(회전, 밝기/대비) 적용 여부")
     parser.add_argument("--dice-loss", action="store_true", help="BCE + Dice 결합 손실함수 사용 여부")
     parser.add_argument("--imagenet-norm", action="store_true", help="ImageNet 정규화 래퍼 적용 여부")
-    parser.add_argument("--submit", action="store_true", help="팀 공통 제출 경로(results/fcn/)로 결과 동기화")
+    parser.add_argument("--overwrite", action="store_true", help="같은 --tag 의 기존 결과(예측 PNG 등)를 덮어쓰기 허용")
+    parser.add_argument("--submit", action="store_true", help="이 결과를 팀 공통 제출 경로(results/fcn/)로 복사 (이 옵션을 줄 때만 갱신)")
     return parser.parse_args()
 
 
-def sync_to_official_dir(result_dir, official_dir):
+def sync_to_official_dir(result_dir, official_dir, expected_count):
+    new_preds = list((result_dir / "predictions").glob("*.png"))
+    if len(new_preds) != expected_count:
+        raise SystemExit(f"[오류] 예측 PNG가 {len(new_preds)}장입니다(기대 {expected_count}장). 공통 제출 경로를 갱신하지 않았습니다.")
+
     official_pred_dir = official_dir / "predictions"
     os.makedirs(official_pred_dir, exist_ok=True)
 
@@ -186,10 +255,16 @@ def main():
     official_dir = PROJECT_ROOT / "results" / "fcn"
     result_dir = official_dir / args.tag
     pred_dir = result_dir / "predictions"
-    os.makedirs(pred_dir, exist_ok=True)
 
-    # 이전 실행에서 남은 예측 PNG 파일 정리
-    for old_file in pred_dir.glob("*.png"):
+    # 기존 결과 보호: 같은 --tag 에 예측 PNG가 이미 있으면 --overwrite 없이는 중단 (학습 전에 확인)
+    existing_preds = list(pred_dir.glob("*.png")) if pred_dir.exists() else []
+    if existing_preds and not args.overwrite:
+        raise SystemExit(
+            f"[중단] {pred_dir} 에 예측 PNG {len(existing_preds)}장이 이미 있습니다. "
+            f"덮어쓰려면 --overwrite 를 추가하거나, 다른 --tag 를 사용하세요."
+        )
+    os.makedirs(pred_dir, exist_ok=True)
+    for old_file in existing_preds:
         old_file.unlink()
 
     best_ckpt_path = result_dir / "best_fcn.pth"
@@ -202,6 +277,9 @@ def main():
     print(f"[INFO] 사용 장치: {device}")
     if device.type == "cuda":
         print(f"[INFO] GPU 모델: {torch.cuda.get_device_name(0)}")
+
+    # 학습 전 데이터 분할 검증 (data/splits 고정 목록과 data/processed 일치 여부)
+    split_counts = verify_splits(data_root, PROJECT_ROOT / "data" / "splits")
 
     # 데이터셋 및 데이터로더 준비 (검증/테스트는 절대 증강 미적용)
     train_dataset = LungDataset(data_root / "train", augment=args.aug)
@@ -363,6 +441,7 @@ def main():
             "dice_loss": args.dice_loss,
             "imagenet_norm": args.imagenet_norm,
         },
+        "split_check": {"passed": True, "counts": split_counts},
         "epochs": args.epochs,
         "batch_size": args.batch_size,
         "learning_rate": args.lr,
@@ -383,10 +462,10 @@ def main():
     with open(metrics_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
 
-    # baseline 실행이거나 --submit 플래그가 주어지면 팀 공통 규약 경로(results/fcn/)에도 자동 동기화
+    # 팀 공통 제출 경로(results/fcn/)는 --submit 을 줄 때만 갱신한다.
     synced = False
-    if args.tag == "baseline" or args.submit:
-        sync_to_official_dir(result_dir, official_dir)
+    if args.submit:
+        sync_to_official_dir(result_dir, official_dir, expected_count=len(test_dataset))
         synced = True
 
     print("\n================ [최종 Test 평가 결과] ================")
