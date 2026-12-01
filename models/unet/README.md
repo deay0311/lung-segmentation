@@ -143,7 +143,7 @@ def dice_loss(logits, targets, smooth=1.0):
     intersection = (probabilities * targets).sum()
 
     dice = (2.0 * intersection +
-
+```
 ## 학습 결과 분석
 
 Validation Dice 비교
