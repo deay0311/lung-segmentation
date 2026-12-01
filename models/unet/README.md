@@ -163,13 +163,13 @@ Epoch 39~40
 Validation Dice 향상
 +0.0013
 
-비교 항목	                    |기존 모델	|개선 모델
-Loss	                    |BCE	|BCE + Dice
-Epoch	                    |50 	|50
-Batch Size	        |1	            |1
-Learning Rate	        |0.0001	|0.0001
-최고 Validation Dice       |0.9718	|0.9731
-최고 Epoch	        |36	            |39~40
+비교 항목	기존 모델	개선 모델
+Loss Function	BCE	BCE + Dice
+Epoch	50	50
+Batch Size	1	1
+Learning Rate	0.0001	0.0001
+최고 Validation Dice	0.9718	0.9731
+최고 성능 Epoch	36	39~40
 
 ## 출처와 AI 사용
 
