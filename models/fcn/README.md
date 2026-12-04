@@ -88,13 +88,13 @@ python models/fcn/run_fcn.py --tag dice_s44 --dice-loss --seed 44
 
 | 실험 | Val Dice | Test Dice | Test IoU |
 | :--- | :---: | :---: | :---: |
-| `baseline` | 0.9720 | 0.9763 | 0.9538 |
+| `baseline` | 0.9719 | 0.9771 | 0.9554 |
 | `aug` | **0.9733** | **0.9780** | **0.9571** |
 | `dice` | 0.9715 | 0.9775 | 0.9561 |
 
-- 파라미터 수: 32,946,753 (aux head 제외), 추론 시간 약 6~7 ms/장 (RTX 4070 SUPER, 시드 9회 평균 6.5 ms)
-- 증강(aug)이 Val·Test 모두에서 가장 높고 시드 간 변동도 가장 작았다 (Test Dice +0.0017 vs baseline).
-- Dice loss는 +0.0012로 baseline의 시드 변동 범위(±0.0016) 안이어서 효과가 뚜렷하다고 보기 어렵다.
+- 파라미터 수: 32,946,753 (aux head 제외), 추론 시간 약 6~7 ms/장 (RTX 4070 SUPER, 시드 9회 평균 6.4 ms)
+- 증강(aug)이 Val·Test 모두에서 가장 높고 시드 간 변동도 가장 작았다 (Test Dice +0.0009 vs baseline). 다만 차이는 작다.
+- Dice loss는 Test Dice +0.0004로 차이가 매우 작고 Val Dice는 baseline보다 낮아, 효과가 뚜렷하다고 보기 어렵다.
 - baseline이 이미 높아 개선 폭은 작고, Test가 21장이라 차이는 참고용이다.
 
 > 이 결과는 학습 목적의 실험이며 진단 성능을 의미하지 않는다.
