@@ -33,16 +33,32 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
-/data/ShenzhenSet/
 
 # Generated evaluation results
 /results/evaluation/
 
-# Shenzhen processed dataset
+# Shenzhen datasets, validation and splits
+/data/ShenzhenSet/
 /data/processed_shenzhen/
-
-# Shenzhen validation outputs
 /data/Shenzhen_Validation/
-
-# Shenzhen split files (pending instructor approval)
 /data/splits_shenzhen/
+
+# Local datasets and restricted artifacts
+/data/raw/
+/data/private/
+*.dcm
+*.dicom
+*.nii
+*.nii.gz
+*.zip
+*.safetensors
+/models/*/weights/
+/results/*/weights/
+/results/*/predictions/
+/results/fcn/**/fcn_per_image.csv
+/results/fcn/**/fcn_metrics.json
+/results/integration/
+
+# New local split files (existing tracked splits require instructor review)
+/data/splits/*.txt
+/data/splits/*.csv
