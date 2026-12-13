@@ -8,6 +8,11 @@ from evaluation.evaluate import CONVENTION, IMAGE_FIELDS, MODELS
 from evaluation.io_utils import read_split
 
 MODEL_LABELS = {"classical": "Classical", "unet": "U-Net", "fcn": "FCN"}
+UNET_SPLIT_NOTICE = (
+    "제출 분할 목록 일치 확인 · 학습 당시 입력 직접 증빙 미확보. "
+    "공통 평가 기준 대표는 baseline이며, 공식 비교에서 학습 분할 독립성을 확정하려면 "
+    "두 실행의 실제 사용 목록과 입력을 체크포인트에 연결하는 증빙이 필요합니다."
+)
 MAP_DIRS = {"error": "error_maps", "overlay": "overlays", "classification": "classification_maps"}
 COUNTS = ("tp", "fp", "fn", "tn")
 SCORES = tuple(
@@ -128,6 +133,8 @@ def load_dashboard(config):
                     state, message = "invalid", "평가 결과 오류 — 형식 또는 테스트 목록을 확인하세요."
         model_info[model] = {"label": MODEL_LABELS[model], "state": state,
                              "message": message, "prediction_count": prediction_count}
+        if model == "unet" and state == "ready":
+            model_info[model]["notice"] = UNET_SPLIT_NOTICE
 
     return {
         "names": names, "messages": messages, "directories": directories,

@@ -169,6 +169,12 @@ def test_case_and_model_selection(project):
     assert '/api/image/classical_prediction/b.png' in first
     assert '/api/image/classical_error/b.png' in first
     second = page(image="a.png", model="unet", compare="classical", sort="dice_asc")
+    split_status = "제출 분할 목록 일치 확인 · 학습 당시 입력 직접 증빙 미확보"
+    assert second.count(split_status) == 2  # Model summary and selected case
+    for endpoint in ("/api/status", "/api/models"):
+        notice = client.get(endpoint).json["models"]["unet"]["notice"]
+        assert notice.startswith(split_status)
+        assert "학습 분할 독립성을 확정하려면" in notice
     assert 'class="comparison paired"' in second
     assert '/api/image/unet_prediction/a.png' in second
     assert '/api/image/unet_error/a.png' in second

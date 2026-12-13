@@ -1,4 +1,5 @@
 
+import argparse
 from pathlib import Path
 import time
 
@@ -43,7 +44,7 @@ def combined_loss(logits, targets):
 # 2. 기본 설정
 # ============================================================
 
-PROJECT_DIR = Path(__file__).resolve().parents[1]
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 
 DATA_DIR = PROJECT_DIR / "data"
 
@@ -57,8 +58,6 @@ CHECKPOINT_PATH = CHECKPOINT_DIR / "best_unet_improved.pth"
 # 개선 모델 전용 예측 결과 폴더
 RESULT_DIR = PROJECT_DIR / "results" / "unet_improved" / "predictions"
 
-CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
-RESULT_DIR.mkdir(parents=True, exist_ok=True)
 
 # 학습 설정
 BATCH_SIZE = 1
@@ -69,11 +68,7 @@ THRESHOLD = 0.5
 # CPU 사용
 DEVICE = torch.device("cpu")
 
-torch.set_num_threads(2)
-torch.set_num_interop_threads(1)
 
-print("사용 장치:", DEVICE)
-print("CPU 스레드:", torch.get_num_threads())
 
 
 # ============================================================
@@ -421,6 +416,23 @@ def predict_test(model, test_loader):
 # ============================================================
 
 def main():
+    global CHECKPOINT_DIR, CHECKPOINT_PATH, RESULT_DIR
+    parser = argparse.ArgumentParser(description="Train the submitted U-Net in a new local run directory.")
+    parser.add_argument("--run-dir", type=Path, required=True)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[2]
+    run = args.run_dir.resolve()
+    if run.is_relative_to(root):
+        parser.error("Choose a new run directory outside the repository.")
+    if run.exists():
+        parser.error("The run directory already exists.")
+    torch.set_num_threads(2)
+    torch.set_num_interop_threads(1)
+    CHECKPOINT_DIR = run / "checkpoints"
+    CHECKPOINT_PATH = CHECKPOINT_DIR / "best_unet_improved.pth"
+    RESULT_DIR = run / "predictions"
+    CHECKPOINT_DIR.mkdir(parents=True)
+    RESULT_DIR.mkdir()
 
     print("\n========== 데이터 로딩 ==========")
 

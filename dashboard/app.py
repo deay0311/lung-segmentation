@@ -1,12 +1,15 @@
 """Local, read-only Flask dashboard for completed segmentation evaluations."""
 
 import argparse
+import socket
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, render_template, request, send_file, url_for
+from werkzeug.serving import ThreadedWSGIServer
 
 from .config import PROJECT_ROOT, dataset_defaults
 from .data_loader import image_path, load_dashboard
+from .threshold_loader import load_threshold_dashboard, threshold_overlay
 
 SORTS = {
     "split": ("테스트 목록 순", None, False),
@@ -29,6 +32,8 @@ def create_app(config=None):
     summaries, metrics = data["summaries"], data["metrics"]
     directories = data["directories"]
     allowed_names = frozenset(names)
+    experiment = load_threshold_dashboard(app.config, names)
+    overlay_names = frozenset(experiment["overlays"])
 
     def asset(kind, name):
         if name not in allowed_names or kind not in directories:
@@ -42,6 +47,27 @@ def create_app(config=None):
         if asset(kind, name):
             return url_for("image", kind=kind, filename=name)
         return None
+
+    @app.get("/favicon.ico")
+    def favicon():
+        return app.send_static_file("favicon.svg")
+
+    @app.get("/threshold")
+    def threshold_page():
+        return render_template("threshold.html", experiment=experiment)
+
+    @app.get("/api/threshold")
+    def threshold_api():
+        return jsonify(experiment)
+
+    @app.get("/api/threshold/overlay/<filename>")
+    def threshold_image(filename):
+        if filename not in overlay_names:
+            abort(404)
+        path = threshold_overlay(Path(app.config["FCN_THRESHOLD_DIR"]), filename)
+        if path is None:
+            abort(404)
+        return png_response(path)
 
     @app.get("/")
     def index():
@@ -107,16 +133,33 @@ def create_app(config=None):
         path = asset(kind, filename)
         if path is None:
             abort(404)
-        response = send_file(path, mimetype="image/png", conditional=False, etag=False)
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        return response
+        return png_response(path)
 
     return app
+
+
+def png_response(path):
+    response = send_file(path, mimetype="image/png", conditional=False, etag=False)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+class LocalDashboardServer(ThreadedWSGIServer):
+    def server_bind(self):
+        # Windows otherwise allows a second server to share a reused address.
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.allow_reuse_address = False
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=5000)
     options = parser.parse_args()
-    create_app().run(host="127.0.0.1", port=options.port, debug=False)
+    if not 0 <= options.port <= 65535:
+        parser.error("--port must be between 0 and 65535")
+    server = LocalDashboardServer("127.0.0.1", options.port, create_app())
+    print(f"Dashboard running at http://127.0.0.1:{server.port}/", flush=True)
+    server.serve_forever()

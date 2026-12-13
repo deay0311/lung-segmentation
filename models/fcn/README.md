@@ -108,7 +108,7 @@ python models/fcn/run_fcn.py --tag dice_s44 --dice-loss --seed 44
 
 별도 CPU 실험은 FP 1,107픽셀 감소, FN 1,072픽셀 증가 및 **PASS_WITH_WARNING**을 기록했습니다. 공식 대표 체크포인트와 임계값은 유지됩니다. [공통 평가 출처](../../docs/evaluation-provenance.md)
 
-실험 실행 스크립트, 사례별 기록 및 오버레이는 로컬 검토 환경에서 관리합니다. 공유용 기록은 [공통 평가 출처](../../docs/evaluation-provenance.md)를 참조하세요.
+별도 작업 복사본에서 재현하려면 공식 전처리 데이터와 `results/evaluation/fcn_threshold/`의 `best_fcn.pth`, `fcn_metrics.json`, `fcn_per_image.csv`를 준비하고 루트에서 `python models/fcn/evaluate_thresholds.py`를 실행합니다. 스크립트는 고정 경로 `threshold_experiment/`에 기록하며 이미 폴더가 있으면 중단합니다. 저장된 실험은 [대시보드](../../dashboard/README.md)에서 조회할 수 있습니다.
 
 ## 출처와 AI 사용
 

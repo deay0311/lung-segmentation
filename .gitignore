@@ -59,6 +59,18 @@ Thumbs.db
 /results/fcn/**/fcn_metrics.json
 /results/integration/
 
-# New local split files (existing tracked splits require instructor review)
+# Local official split files
 /data/splits/*.txt
 /data/splits/*.csv
+
+# Local submission and research artifacts
+*.pdf
+*.pptx
+*.docx
+*.mp4
+*.log
+
+/checkpoints/
+*.key
+*.pem
+.env

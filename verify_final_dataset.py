@@ -6,7 +6,10 @@
 중간 병합 폴더 없이 원본 좌우 마스크로 직접 검증합니다.
 성공 exit 0 / 실패 exit 1
 """
+
 from __future__ import annotations
+
+from patient_groups import load_patient_groups
 
 import csv
 import hashlib
@@ -32,10 +35,7 @@ RIGHT_MASKS = DATA / "MontgomerySet" / "ManualMask" / "rightMask"
 READINGS = DATA / "MontgomerySet" / "ClinicalReadings"
 TARGET = {"train": 96, "val": 21, "test": 21}
 SIZE = 256
-KNOWN_GROUPS = [
-    ["MCUCXR_0162_1", "MCUCXR_0166_1", "MCUCXR_0170_1"],
-    ["MCUCXR_0113_1", "MCUCXR_0117_1"],
-]
+
 REF_PATTERN = re.compile(r"MCUCXR_\d+_[01]", re.I)
 SAME_PATIENT_PATTERN = re.compile(r"\bsame\s+(?:pt\.?|patient)\b", re.I)
 
@@ -220,7 +220,12 @@ def run() -> int:
         if ra != rb:
             parents[rb] = ra
 
-    for group in KNOWN_GROUPS:
+    try:
+        known_groups = load_patient_groups(DATA / "private" / "patient_groups.json")
+    except ValueError as error:
+        fail(str(error))
+        return finish()
+    for group in known_groups:
         if not set(group).issubset(stems):
             fail(f"기존 확인된 환자 그룹의 파일 누락: {group}")
         else:

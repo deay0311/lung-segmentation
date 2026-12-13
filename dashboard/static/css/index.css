@@ -23,6 +23,7 @@ a { color: #145e65; text-underline-offset: .2em; }
 .shell { width: min(100% - 2rem, 74rem); margin-inline: auto; }
 .hero { background: linear-gradient(125deg, #101e38, #204271); color: #fff; padding: 2.65rem 0 2rem; }
 .hero p { color: #bfd9ff; margin-top: .55rem; }
+.hero-link { display: inline-flex; align-items: center; margin-top: .9rem; }
 .context, .legend { display: flex; flex-wrap: wrap; gap: .55rem 1.25rem; list-style: none; padding: 0; }
 .context { color: #d2e0ed; margin: 1.2rem 0 0; }
 .context strong { color: #fff; }

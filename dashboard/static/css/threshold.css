@@ -1,0 +1,51 @@
+.threshold-page p { margin-bottom: .65rem; }
+.experiment-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }
+.experiment-stats { display: flex; flex-wrap: wrap; gap: .75rem 1.75rem; margin-bottom: .9rem; }
+.experiment-stats dd { font-size: 1.2rem; }
+.warning { padding: .7rem .9rem; color: #703d0d; }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .85rem; }
+.chart-panel { background: #f4f8fc; border: 1px solid var(--border); border-radius: .65rem; padding: .75rem; }
+.chart-panel svg { width: 100%; display: block; }
+.chart-panel text { font: 13px "Segoe UI", system-ui, sans-serif; fill: var(--muted); }
+.chart-panel .grid-line { stroke: #c7d6e5; }
+.chart-panel polyline { fill: none; stroke-width: 2.2; }
+.chart-panel circle { stroke: white; stroke-width: 1.25; }
+.blue-series { color: #2457a6; }
+.teal-series { color: #087a73; }
+.red-series { color: #bf352a; }
+.chart-panel polyline { stroke: currentColor; }
+.chart-panel circle { fill: currentColor; }
+.baseline-marker, .selected-marker { stroke-width: 1.5; stroke-dasharray: 5 4; }
+.baseline-marker { stroke: #526578; }
+.selected-marker { stroke: #087a73; stroke-dasharray: 2 3; }
+.chart-key { color: var(--muted); font-size: .9rem; }
+.fp-text { color: #a31f1f; }
+.fn-text { color: #164ca3; }
+.explorer { background: #eef4fc; padding: .8rem; border-radius: .65rem; margin-top: .9rem; }
+.explorer label { display: block; font-weight: 650; }
+.explorer input { width: min(100%, 36rem); accent-color: var(--accent); }
+.explorer output { margin-inline-start: .4rem; font-variant-numeric: tabular-nums; }
+.data-details, #val-details { margin-top: .85rem; }
+.data-details summary { cursor: pointer; font-weight: 650; padding-block: .35rem; }
+.threshold-page th, .threshold-page td { padding: .5rem .65rem; }
+.threshold-page caption { text-align: left; color: var(--muted); padding-bottom: .4rem; }
+.error-bars { display: grid; gap: .45rem; margin-top: .85rem; max-width: 48rem; }
+.error-bars > div { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto; align-items: center; gap: .65rem; }
+.error-track { display: flex; height: .75rem; background: #e9eff4; border-radius: 1rem; overflow: hidden; }
+.bar-fp { background: #c83232; }
+.bar-fn { background: #315cbe; }
+.threshold-page input[type="search"] { font: inherit; min-height: 2.55rem; border: 1px solid #a7b9c8; border-radius: .5rem; padding: .46rem .7rem; width: min(100%, 15rem); }
+.experiment-case { margin-top: .85rem; border: 1px solid var(--border); border-radius: .75rem; padding: .85rem; }
+.experiment-case[hidden]:target { display: block !important; }
+.paired-overlay { max-width: 40rem; margin-bottom: .7rem; }
+.paired-overlay figcaption { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
+.paired-overlay a { display: block; cursor: zoom-in; }
+.paired-overlay img { display: block; width: 100%; height: auto; border-radius: .4rem; background: #050709; }
+#threshold-zoom { width: min(90vw, 70rem); border: 1px solid var(--border); border-radius: .8rem; padding: 1rem; }
+#threshold-zoom::backdrop { background: rgb(10 20 36 / 80%); }
+#threshold-zoom form { float: right; margin-inline-start: .5rem; }
+#threshold-zoom img { display: block; width: 100%; max-height: 72vh; object-fit: contain; background: #050709; }
+@media (max-width: 480px) {
+  .error-bars > div { grid-template-columns: 3.2rem minmax(0, 1fr); }
+  .error-bars > div > :last-child { grid-column: 2; }
+}

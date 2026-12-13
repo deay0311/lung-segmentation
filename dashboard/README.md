@@ -34,6 +34,18 @@ python -m dashboard.app
 
 화면은 로컬 CSS와 JavaScript를 사용합니다. 오버레이 불투명도 변경과 이미지 확대에는 브라우저 JavaScript가 필요합니다.
 
+## FCN 추가 실험
+
+Flask를 실행한 뒤 [FCN 추가 실험](http://127.0.0.1:5000/threshold)을 엽니다. 공식 비교의 FCN은 기존 0.500 결과를 사용합니다. 추가 실험은 Validation에서 고른 임계값과 0.500을 Test에서 비교합니다. Validation 슬라이더는 탐색용이며 Test 결과를 변경하지 않습니다.
+
+기본 경로는 `results/evaluation/fcn_threshold/threshold_experiment/`입니다. 같은 실행의 `summary.json`, `validation_thresholds.csv`, `validation_per_image.csv`, `test_comparison.csv`, `test_per_image.csv`를 둡니다. `overlays/`의 비교 PNG와 상위 폴더의 `fcn_metrics.json`은 각각 선택 사항입니다. 파일을 연결하거나 수정한 뒤에는 Flask를 재시작합니다. 누락이나 오류가 표시되면 다섯 필수 파일이 같은 실행에서 만들어졌는지, 고정 Validation/Test 목록 및 지표와 일치하는지 확인합니다.
+
+팩토리 설정에서 `FCN_THRESHOLD_DIR`, `FCN_TRAINING_METRICS`, `VAL_SPLIT_FILE`, `VAL_EXPECTED_COUNT`, `TRAIN_EXPECTED_COUNT`를 바꿀 수 있습니다. API는 `GET /api/threshold`와 `GET /api/threshold/overlay/<filename>`입니다. 저장된 Test 파일명의 512×256 오버레이만 제공됩니다.
+
+검증 기준은 집계 점수 절대 오차 `1e-6`, 픽셀 합계 정확 일치입니다. Dice 변화의 절댓값이 `1e-12` 이하이면 동일로 분류합니다. 임계값 선택은 Validation 평균 Dice 최댓값, 0.500과의 거리, 낮은 임계값 순입니다. 재현성 상태와 허용치는 실험 기록에서 확인하며, 이 검증만으로 체크포인트나 원본 데이터의 출처를 보증할 수 없습니다.
+
+공식 FCN 평가가 없다면 예측이 준비된 상태에서 `python -m evaluation.evaluate --model fcn`을 실행할 수 있습니다. 공식 결과 디렉터리가 이미 있으면 해당 결과를 보존하세요.
+
 ## 테스트
 
 ```powershell

@@ -1,6 +1,8 @@
 """Prepare Montgomery CXR 256x256 dataset from fixed, patient-safe split lists.
 
 This script NEVER creates or reshuffles splits. It reads images and left/right masks
+from patient_groups import load_patient_groups
+
 from data/MontgomerySet and uses data/splits/{train,val,test}.txt.
 
 Usage:
@@ -35,10 +37,7 @@ SPLITS_DIR = DATA / "splits"
 EXPECTED = {"train": 96, "val": 21, "test": 21}
 SIZE = 256
 FILENAME = re.compile(r"MCUCXR_\d+_[01]\.png", re.I)
-KNOWN_PATIENT_GROUPS = [
-    ["MCUCXR_0162_1.png", "MCUCXR_0166_1.png", "MCUCXR_0170_1.png"],
-    ["MCUCXR_0113_1.png", "MCUCXR_0117_1.png"],
-]
+
 
 
 def read_gray(path: Path) -> np.ndarray:
@@ -115,7 +114,7 @@ def collect_splits() -> dict[str, list[str]]:
         raise ValueError("split_manifest.csv가 분할 TXT와 일치하지 않습니다")
 
     owner = {name: split for split, items in splits.items() for name in items}
-    for group in KNOWN_PATIENT_GROUPS:
+    for group in [[stem + ".png" for stem in group] for group in load_patient_groups(DATA / "private" / "patient_groups.json")]:
         if len({owner.get(name) for name in group}) != 1:
             raise ValueError(f"알려진 동일 환자 그룹이 여러 분할에 존재: {group}")
     return splits

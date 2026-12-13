@@ -1,4 +1,5 @@
 
+import argparse
 from pathlib import Path
 import time
 
@@ -14,16 +15,12 @@ from torch.utils.data import Dataset, DataLoader
 # 1. 기본 설정
 # ============================================================
 
-DATA_DIR = Path("data")
-IMAGE_DIR = DATA_DIR / "processed" / "images"
-MASK_DIR = DATA_DIR / "processed" / "masks"
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 SPLIT_DIR = DATA_DIR / "splits"
 
 CHECKPOINT_DIR = Path("checkpoints")
 RESULT_DIR = Path("results") / "unet" / "predictions"
 
-CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
-RESULT_DIR.mkdir(parents=True, exist_ok=True)
 
 # 학습 설정
 BATCH_SIZE = 1
@@ -35,11 +32,7 @@ THRESHOLD = 0.5
 DEVICE = torch.device("cpu")
 
 # CPU 사용량 조절
-torch.set_num_threads(2)
-torch.set_num_interop_threads(1)
 
-print("사용 장치:", DEVICE)
-print("CPU 스레드:", torch.get_num_threads())
 
 
 # ============================================================
@@ -129,6 +122,9 @@ class UNet(nn.Module):
 class LungDataset(Dataset):
     def __init__(self, split_file):
         split_path = SPLIT_DIR / split_file
+        split_root = DATA_DIR / "processed" / Path(split_file).stem
+        self.image_dir = split_root / "images"
+        self.mask_dir = split_root / "masks"
 
         if not split_path.exists():
             raise FileNotFoundError(
@@ -148,14 +144,14 @@ class LungDataset(Dataset):
             )
 
         for name in self.image_names:
-            if not (IMAGE_DIR / name).exists():
+            if not (self.image_dir / name).exists():
                 raise FileNotFoundError(
-                    f"이미지 파일 없음: {IMAGE_DIR / name}"
+                    f"이미지 파일 없음: {self.image_dir / name}"
                 )
 
-            if not (MASK_DIR / name).exists():
+            if not (self.mask_dir / name).exists():
                 raise FileNotFoundError(
-                    f"마스크 파일 없음: {MASK_DIR / name}"
+                    f"마스크 파일 없음: {self.mask_dir / name}"
                 )
 
     def __len__(self):
@@ -165,11 +161,11 @@ class LungDataset(Dataset):
         name = self.image_names[idx]
 
         image = Image.open(
-            IMAGE_DIR / name
+            self.image_dir / name
         ).convert("L")
 
         mask = Image.open(
-            MASK_DIR / name
+            self.mask_dir / name
         ).convert("L")
 
         image = np.array(
@@ -385,6 +381,22 @@ def predict_test(model, test_loader):
 # ============================================================
 
 def main():
+    global CHECKPOINT_DIR, RESULT_DIR
+    parser = argparse.ArgumentParser(description="Train the submitted U-Net in a new local run directory.")
+    parser.add_argument("--run-dir", type=Path, required=True)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[2]
+    run = args.run_dir.resolve()
+    if run.is_relative_to(root):
+        parser.error("Choose a new run directory outside the repository.")
+    if run.exists():
+        parser.error("The run directory already exists.")
+    torch.set_num_threads(2)
+    torch.set_num_interop_threads(1)
+    CHECKPOINT_DIR = run / "checkpoints"
+    RESULT_DIR = run / "predictions"
+    CHECKPOINT_DIR.mkdir(parents=True)
+    RESULT_DIR.mkdir()
 
     print("\n========== 데이터 로딩 ==========")
 
@@ -445,4 +457,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

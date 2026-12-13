@@ -5,6 +5,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from evaluation.evaluate import check_output
+from evaluation.io_utils import load_png, read_split, save_png
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -89,17 +92,10 @@ def main():
     image_dir = args.input_dir or (
         PROJECT_ROOT / "data" / "processed" / args.split / "images"
     )
-    output_dir = get_output_dir(args.split, args.output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    filenames = [
-        line.strip()
-        for line in split_file.read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.strip().startswith("#")
-    ]
-
-    if not filenames:
-        raise RuntimeError(f"No filenames found in {split_file}")
+    output_dir = check_output(get_output_dir(args.split, args.output_dir))
+    expected_count = 96 if args.split == "train" else 21
+    filenames = read_split(split_file, expected_count)
+    output_dir.mkdir(parents=True, exist_ok=False)
 
     print(f"Split: {args.split}")
     print(f"Images: {image_dir}")
@@ -109,18 +105,7 @@ def main():
     times = []
 
     for filename in filenames:
-        image_path = image_dir / filename
-        if not image_path.exists():
-            raise FileNotFoundError(f"Image not found: {image_path}")
-
-        image = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
-        if image is None:
-            raise RuntimeError(f"Could not read image: {image_path}")
-
-        if image.shape != (256, 256):
-            raise ValueError(
-                f"Expected 256x256 image, got {image.shape}: {filename}"
-            )
+        image = load_png(image_dir / filename, (256, 256))
 
         start = time.perf_counter()
         prediction = improved_v3(image)
@@ -130,9 +115,7 @@ def main():
         prediction = np.where(prediction > 0, 255, 0).astype(np.uint8)
         output_path = output_dir / filename
 
-        if not cv2.imwrite(str(output_path), prediction):
-            raise RuntimeError(f"Could not save prediction: {output_path}")
-
+        save_png(output_path, prediction)
         print(f"{filename} | {elapsed_ms:.3f} ms")
 
     print(f"\nCompleted: {len(filenames)} images")

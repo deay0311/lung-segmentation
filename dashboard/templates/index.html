@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ config.DATASET }} CXR Lung Segmentation Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
   <script src="{{ url_for('static', filename='js/index.js') }}" defer></script>
 </head>
@@ -43,6 +44,7 @@
   <div class="shell">
     <h1>Lung Segmentation Analysis</h1>
     <p>Classical vs U-Net vs FCN</p>
+    <a class="button secondary hero-link" href="{{ url_for('threshold_page') }}">FCN 추가 실험</a>
     <ul class="context">
       <li>데이터셋 <strong>{{ config.DATASET }} CXR</strong></li>
       <li>분할 <strong>{{ config.SPLIT|capitalize }}</strong></li>
@@ -72,6 +74,7 @@
             <div><dt>평균 IoU</dt><dd>{{ '%.4f'|format(summary.mean_iou) }}</dd><dt>표준편차</dt><dd>{{ '%.4f'|format(summary.std_iou) }}</dd></div>
           </dl>
           <p>평가 {{ summary.image_count }}장</p>
+          {% if info.notice %}<p class="muted">{{ info.notice }}</p>{% endif %}
         {% elif info.state == 'missing' %}
           <p class="waiting">결과 대기 중</p>
         {% else %}
@@ -145,6 +148,7 @@
     {% for current, items in panels.items() %}
       <article class="result">
         <h3>{{ data.models[current].label }}</h3>
+        {% if data.models[current].notice %}<p class="muted">{{ data.models[current].notice }}</p>{% endif %}
         {% if current in data.metrics %}
           {% set score = data.metrics[current][filename] %}
           <dl class="case-stats">

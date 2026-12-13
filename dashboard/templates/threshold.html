@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FCN 추가 실험 | Lung Segmentation Analysis</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/threshold.css') }}">
+  <script src="{{ url_for('static', filename='js/threshold.js') }}" defer></script>
+</head>
+<body>
+{% set summary = experiment.summary %}
+{% set test = experiment.test %}
+{% set training = experiment.training %}
+{% macro signed_pixels(value) %}{{ '%+d'|format(value) }}{% endmacro %}
+{% macro points(value) %}{{ '%+.4f'|format(value * 100) }}%p{% endmacro %}
+{% macro comparison(before, after, delta, errors=false) %}
+<div class="table-scroll" tabindex="0" role="region" aria-label="기존값과 선택값 비교">
+  <table>
+    <thead><tr><th scope="col">지표</th><th scope="col">기존 {{ '%.3f'|format(summary.baseline_threshold) }}</th><th scope="col">선택 {{ '%.3f'|format(summary.selected_threshold) }}</th><th scope="col">변화 (선택 − 기존)</th></tr></thead>
+    <tbody>
+    {% for key, title in (('dice', 'Dice'), ('iou', 'IoU'), ('fp', 'FP 픽셀'), ('fn', 'FN 픽셀')) + ((('errors', '전체 오류 픽셀'),) if errors else ()) %}
+      <tr><th scope="row">{{ title }}</th>
+      {% if key in ('dice', 'iou') %}
+        <td>{{ '%.6f'|format(before[key]) }}</td><td>{{ '%.6f'|format(after[key]) }}</td><td>{{ points(delta[key]) }}</td>
+      {% else %}
+        <td>{{ before[key] }}</td><td>{{ after[key] }}</td><td>{{ signed_pixels(delta[key]) }}</td>
+      {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+<header class="hero">
+  <div class="shell">
+    <h1>FCN 추가 실험</h1>
+    <p>Montgomery CXR · 단일 체크포인트 임계값 분석</p>
+    <a class="button secondary hero-link" href="{{ url_for('index') }}">종합 비교</a>
+  </div>
+</header>
+<main class="shell threshold-page">
+  {% if experiment.messages %}
+    <ul class="alerts" role="status">{% for message in experiment.messages %}<li>{{ message }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if summary %}
+  <section class="card" aria-labelledby="experiment-title">
+    <div class="experiment-heading">
+      <h2 id="experiment-title">실험 요약</h2>
+      <span class="status {{ 'status-invalid' if experiment.status == 'warning' else 'status-ready' }}">{{ summary.reproduction_status }}</span>
+    </div>
+    <dl class="experiment-stats">
+      <div><dt>Validation / Test</dt><dd>{{ summary.validation_count }}장 / {{ summary.test_count }}장</dd></div>
+      <div><dt>기존 / Validation 선택</dt><dd>{{ '%.3f'|format(summary.baseline_threshold) }} / {{ '%.3f'|format(summary.selected_threshold) }}</dd></div>
+      <div><dt>Test 평균 Dice 변화</dt><dd>{{ points(test.delta.dice) }}</dd></div>
+      <div><dt>추가 실험 장치</dt><dd>{{ summary.device }}</dd></div>
+      {% if training %}<div><dt>학습 태그 / 시드</dt><dd>{{ training.tag }} / {{ training.seed }}</dd></div>{% endif %}
+    </dl>
+    {% if experiment.status == 'warning' %}
+      <p class="alerts warning">기존 참고 결과와의 최대 Test 차이가 엄격한 재현 기준을 초과했습니다. 완화 허용치 안에 있어 분석 결과를 표시합니다.</p>
+    {% endif %}
+    <p class="muted">Validation 기존값 차이 {{ '%.8f'|format(summary.validation_baseline_difference) }} · Test 최대 참고 차이 {{ '%.8f'|format(summary.test_max_reference_difference) }} · 엄격 기준 {{ '%g'|format(summary.strict_tolerance) }} · 완화 허용치 {{ '%g'|format(summary.relaxed_tolerance) }}</p>
+  </section>
+
+  <section class="card" aria-labelledby="val-title">
+    <h2 id="val-title">Validation 임계값 탐색</h2>
+    <p>Validation 평균 Dice로 임계값을 선택했습니다. 이 슬라이더는 저장된 Validation 결과 조회에만 적용됩니다.</p>
+    <div class="chart-grid">
+      <figure class="chart-panel" data-curve="validation-dice" hidden><figcaption>평균 Dice (세로축 확대)</figcaption></figure>
+      <figure class="chart-panel" data-curve="validation-iou" hidden><figcaption>평균 IoU (세로축 확대)</figcaption></figure>
+      <figure class="chart-panel" data-curve="validation-pixels" hidden><figcaption>FP / FN 합계 (픽셀)</figcaption><p class="chart-key"><span class="fp-text">FP</span> <span class="fn-text">FN</span></p></figure>
+    </div>
+    <div id="val-control" class="explorer" hidden>
+      <label for="validation-threshold">조회 임계값 <output id="val-value" for="validation-threshold"></output></label>
+      <input id="validation-threshold" type="range" min="0" max="{{ experiment.validation|length - 1 }}" step="1" value="0">
+      <p class="muted">회색 점선은 기존값, 청록 점선은 Validation 선택값입니다.</p>
+      <p id="val-delta" role="status"></p>
+    </div>
+    <details class="data-details" open>
+      <summary>Validation 임계값별 집계</summary>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Validation 임계값별 지표">
+        <table>
+          <thead><tr><th scope="col">임계값</th><th scope="col">평균 Dice</th><th scope="col">평균 IoU</th><th scope="col">FP 합계</th><th scope="col">FN 합계</th></tr></thead>
+          <tbody>{% for row in experiment.validation %}
+            <tr data-val-index="{{ loop.index0 }}"><th scope="row">{{ '%.3f'|format(row.threshold) }}{% if row.threshold == summary.baseline_threshold %} · 기존{% endif %}{% if row.threshold == summary.selected_threshold %} · 선택{% endif %}</th>
+            <td>{{ '%.6f'|format(row.dice) }}</td><td>{{ '%.6f'|format(row.iou) }}</td><td>{{ row.fp }}</td><td>{{ row.fn }}</td></tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    </details>
+    <div id="val-details" hidden>
+      <h3>Validation 이미지별 지표</h3>
+      <label for="val-sort">정렬</label>
+      <select id="val-sort">
+        <option value="filename">파일명 순</option><option value="dice">Dice 낮은 순</option><option value="iou">IoU 낮은 순</option>
+        <option value="fp">FP 많은 순</option><option value="fn">FN 많은 순</option>
+      </select>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="임계값의 Validation 이미지별 지표">
+        <table>
+          <thead><tr><th scope="col">파일명</th><th scope="col">Dice</th><th scope="col">IoU</th><th scope="col">FP 픽셀</th><th scope="col">FN 픽셀</th></tr></thead>
+          <tbody id="val-images"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="test-title">
+    <h2 id="test-title">Test 고정 비교</h2>
+    <p>기존 설정과 Validation에서 선택한 설정을 같은 Test 영상에서 비교했습니다.</p>
+    {{ comparison(test.baseline, test.optimized, test.delta, true) }}
+    <div class="error-bars">
+      {% set scale = [test.baseline.errors, test.optimized.errors]|max %}
+      {% for row in (test.baseline, test.optimized) %}
+      <div>
+        <span>{{ '%.3f'|format(row.threshold) }}</span>
+        <div class="error-track" aria-hidden="true">
+          {% if scale %}<span class="bar-fp" style="width: {{ 100 * row.fp / scale }}%"></span><span class="bar-fn" style="width: {{ 100 * row.fn / scale }}%"></span>{% endif %}
+        </div>
+        <span>FP {{ row.fp }} / FN {{ row.fn }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="cases-title">
+    <h2 id="cases-title">Test 이미지별 분석</h2>
+    <p>Dice 기준 개선 {{ summary.dice_directions.improved }}장 · 하락 {{ summary.dice_directions.declined }}장 · 동일 {{ summary.dice_directions.unchanged }}장</p>
+    <div id="test-controls" class="controls" hidden>
+      <label>파일명 검색<input id="test-search" type="search"></label>
+      <label>정렬<select id="test-sort">
+        <option value="filename">파일명 순</option>
+        <option value="dice-desc">Dice 개선 순</option><option value="dice-asc">Dice 하락 순</option>
+        <option value="iou-desc">IoU 개선 순</option><option value="iou-asc">IoU 하락 순</option>
+      </select></label>
+      <span id="test-count" role="status"></span>
+    </div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Test 이미지별 기존값, 선택값 및 변화">
+      <table class="test-images">
+        <caption>각 지표는 기존 / 선택 / 변화 순으로 표시합니다. 점수 변화 단위는 %p입니다.</caption>
+        <thead><tr><th scope="col">파일명</th><th scope="col">Dice</th><th scope="col">IoU</th><th scope="col">FP 픽셀</th><th scope="col">FN 픽셀</th></tr></thead>
+        <tbody id="test-images">{% for row in experiment.test_images %}
+          <tr data-name="{{ row.filename }}" data-dice="{{ row.delta.dice }}" data-iou="{{ row.delta.iou }}">
+            <th scope="row"><a href="#case-{{ loop.index0 }}" data-case="case-{{ loop.index0 }}">{{ row.filename }}</a></th>
+            {% for key in ('dice', 'iou', 'fp', 'fn') %}
+            {% if key in ('dice', 'iou') %}<td>{{ '%.6f'|format(row.baseline[key]) }} / {{ '%.6f'|format(row.optimized[key]) }} / {{ points(row.delta[key]) }}</td>
+            {% else %}<td>{{ row.baseline[key] }} / {{ row.optimized[key] }} / {{ signed_pixels(row.delta[key]) }}</td>{% endif %}
+            {% endfor %}
+          </tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="overlays-title">
+    <h2 id="overlays-title">사례 오버레이</h2>
+    <p>위 표에서 파일명을 선택하면 해당 영상의 지표와 저장된 비교 이미지를 확인할 수 있습니다.</p>
+    <ul class="legend" aria-label="오버레이 색상">
+      <li><i class="tp"></i>TP 정확한 폐 영역</li><li><i class="fp"></i>FP 과다 분할</li><li><i class="fn"></i>FN 폐 영역 누락</li>
+    </ul>
+    {% for row in experiment.test_images %}
+      {% if row.filename in experiment.overlays %}
+      <article id="case-{{ loop.index0 }}" class="experiment-case" data-example>
+        <h3 tabindex="-1">{{ row.filename }}</h3>
+        {% set src = url_for('threshold_image', filename=row.filename) %}
+        <figure class="paired-overlay">
+          <figcaption><span>기존 {{ '%.3f'|format(summary.baseline_threshold) }}</span><span>선택 {{ '%.3f'|format(summary.selected_threshold) }}</span></figcaption>
+          <a data-zoom href="{{ src }}"><img src="{{ src }}" width="512" height="256" loading="lazy" alt="{{ row.filename }} 기존 임계값과 선택 임계값의 오류 오버레이 확대"></a>
+        </figure>
+        {{ comparison(row.baseline, row.optimized, row.delta) }}
+      </article>
+      {% else %}
+        <article id="case-{{ loop.index0 }}" class="experiment-case" hidden>
+          <h3 tabindex="-1">{{ row.filename }}</h3>
+          <p class="muted">저장된 오버레이 이미지가 없습니다.</p>
+          {{ comparison(row.baseline, row.optimized, row.delta) }}
+        </article>
+      {% endif %}
+    {% endfor %}
+    {% if not experiment.overlays %}<p class="muted">저장된 원본 비교 이미지가 없습니다.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="card" aria-labelledby="training-title">
+    <h2 id="training-title">FCN 학습 과정</h2>
+    {% if training %}
+      <p class="muted">{{ training.model }} · 태그 {{ training.tag }} · 시드 {{ training.seed }} · 학습 장치 {{ training.device }} · 데이터 증강 {{ '사용' if training.augment else '미사용' }}</p>
+      <p>{{ training.epochs }} epochs · 최적 epoch {{ training.best_epoch }} · Validation Dice {{ '%.6f'|format(training.best_val_dice) }}</p>
+      <div class="chart-grid">
+        <figure class="chart-panel" data-curve="training-loss" hidden><figcaption>학습 손실</figcaption></figure>
+        <figure class="chart-panel" data-curve="training-metrics" hidden><figcaption>Validation Dice / IoU (0~1)</figcaption><p class="chart-key">Dice (파랑) · IoU (청록)</p></figure>
+      </div>
+      <details class="data-details">
+        <summary>전체 epoch 기록</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="FCN 전체 학습 기록">
+          <table>
+            <thead><tr><th scope="col">Epoch</th><th scope="col">학습 손실</th><th scope="col">Validation Dice</th><th scope="col">Validation IoU</th></tr></thead>
+            <tbody>{% for row in training.history %}
+              <tr{% if row.epoch == training.best_epoch %} class="current"{% endif %}><th scope="row">{{ row.epoch }}{% if row.epoch == training.best_epoch %} · 최적{% endif %}</th>
+              <td>{{ '%.6f'|format(row.train_loss) }}</td><td>{{ '%.6f'|format(row.val_dice) }}</td><td>{{ '%.6f'|format(row.val_iou) }}</td></tr>
+            {% endfor %}</tbody>
+          </table>
+        </div>
+      </details>
+    {% else %}
+      <p class="muted">{{ '학습 기록의 형식 또는 정합성을 확인하세요.' if experiment.training_status == 'error' else '표시할 학습 기록이 없습니다.' }}</p>
+    {% endif %}
+  </section>
+
+  {% if summary %}
+  <section class="card" aria-labelledby="limits-title">
+    <h2 id="limits-title">결과 해석과 한계</h2>
+    <p>이 실험에서 평균 Dice는 {{ points(test.delta.dice) }}, IoU는 {{ points(test.delta.iou) }} 변했습니다. FP 변화 {{ signed_pixels(test.delta.fp) }}픽셀과 FN 변화 {{ signed_pixels(test.delta.fn) }}픽셀을 합친 전체 오류 변화는 {{ signed_pixels(test.delta.errors) }}픽셀입니다. 과다 분할과 누락은 함께 살펴봐야 합니다.</p>
+    <p>단일 체크포인트와 제한된 Test 표본에서 관찰한 결과입니다. 진단 성능을 측정하지 않았으며, 공식 모델 비교의 FCN은 기존 임계값 {{ '%.3f'|format(summary.baseline_threshold) }} 결과를 유지합니다.</p>
+    <p class="muted">분할과 체크포인트의 해시가 없어 파일명·픽셀 규약·기록의 내부 정합성까지 확인했습니다. 오버레이는 저장된 {{ experiment.overlays|length }}장만 제공하는 정적 PNG입니다.</p>
+  </section>
+  {% endif %}
+</main>
+<dialog id="threshold-zoom" aria-labelledby="threshold-zoom-title">
+  <form method="dialog"><button autofocus>닫기</button></form>
+  <h2 id="threshold-zoom-title">비교 오버레이 확대</h2>
+  <img alt="">
+</dialog>
+<script type="application/json" id="experiment-data">{{ {
+  'summary': summary, 'validation': experiment.validation, 'validation_images': experiment.validation_images,
+  'history': training.history if training else [], 'best_epoch': training.best_epoch if training else none
+}|tojson }}</script>
+</body>
+</html>
