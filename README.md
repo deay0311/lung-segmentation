@@ -8,15 +8,15 @@
 
 본 프로젝트는 흉부 X선(Chest X-ray) 영상에서 좌우 폐 영역을 자동으로 분할하고, 고전 영상처리 방법과 딥러닝 기반 분할 모델의 성능을 비교하는 것을 목표로 합니다.
 
-미국 국립의학도서관(NLM)에서 제공하는 **Montgomery County Chest X-ray Dataset**을 사용하며, 동일한 데이터 분할과 평가 기준을 적용하여 세 가지 접근법을 비교합니다.
+최종 실험에는 미국 국립의학도서관(NLM)의 **Montgomery County Chest X-ray Dataset** 138장을 사용했습니다. Shenzhen 및 Kaggle 데이터는 사용하지 않았습니다. 세 접근법의 예측을 같은 공식 분할과 평가 코드로 비교합니다. U-Net 상태는 **제출 분할 목록 일치 확인 · 학습 당시 입력 직접 증빙 미확보**입니다.
 
 ### 비교 대상
 
 | 방법 | 주요 기술 | 구현 상태 |
 |---|---|---|
-| Classical | CLAHE + Otsu + Connected Components | 개발 예정 |
-| U-Net | Encoder–Decoder 기반 영상 분할 | 개발 예정 |
-| FCN | Fully Convolutional Network | 개발 예정 |
+| Classical | 고전 영상처리 기반 폐 분할 | Improved V3 통합 |
+| U-Net | Encoder–Decoder 기반 영상 분할 | 공통 평가 기준 baseline 대표 |
+| FCN | Fully Convolutional Network | threshold 0.5 통합 |
 
 ### 주요 목표
 
@@ -43,11 +43,11 @@
 | 환자 단위 데이터 누수 수정 | 완료 |
 | 전처리 재현성 검증 | 완료 |
 | 최종 데이터 무결성 검사 | 완료 |
-| 고전 영상처리 모델 | 예정 |
-| U-Net 학습 및 평가 | 예정 |
-| FCN 학습 및 평가 | 예정 |
-| 공통 Dice·IoU 평가 코드 | 예정 |
-| Flask 비교 대시보드 | 예정 |
+| 고전 영상처리 모델 | 공식 Validation·Test 평가 완료 |
+| U-Net 학습 및 평가 | 재평가 완료 · 제출 분할 목록 일치 확인 · 학습 당시 입력 직접 증빙 미확보 |
+| FCN 학습 및 평가 | 기존 공식 평가 연결 |
+| 공통 Dice·IoU 평가 코드 | 통합 완료 |
+| Flask 비교 대시보드 | 세 모델 연결 완료 |
 
 **현재 검증 결과**
 
@@ -65,7 +65,7 @@
 
 ### Montgomery County Chest X-ray Dataset
 
-미국 국립의학도서관(NLM)의 흉부 X선 데이터셋을 사용합니다.
+미국 국립의학도서관(NLM), 미국 국립보건원(NIH)이 제공하는 Montgomery County CXR Set을 사용합니다. [NLM 이용 조건 및 지정 논문](REFERENCES.md)
 
 - 원본 흉부 X선 영상: 138장
 - 좌측 폐 정답 마스크: 138장
@@ -88,11 +88,11 @@
 - 전처리된 영상과 마스크
 - 예측 마스크와 의료영상 미리보기
 - 원본 임상 판독문
-- 기타 데이터셋에서 생성된 이미지 파일
+- 평가 오류 지도, 오버레이 및 모델 체크포인트
 
 팀원은 공식 제공처에서 데이터를 개별적으로 다운로드해야 합니다.
 
-GitHub에는 소스코드, 문서, 환경 설정 및 고정 분할 목록을 보관합니다.
+고정 분할 목록 세 개와 매니페스트는 이미 Git에서 추적됩니다. 팀이 만든 사례 파일명 목록의 GitHub 공유 명시 허가는 확보하지 못했습니다. 분할 목록의 신규 반영·추적 변경은 교수님 확인 전까지 보류합니다.
 
 ---
 
@@ -109,8 +109,11 @@ lung-segmentation/
 │
 ├── models/
 │   ├── unet/
+│   │   ├── run_inference.py
+│   │   ├── unet_model.py
 │   │   └── README.md
 │   └── fcn/
+│       ├── run_fcn.py
 │       └── README.md
 │
 ├── preprocessing/
@@ -123,7 +126,10 @@ lung-segmentation/
 │   └── README.md
 │
 ├── results/
-│   └── README.md
+│   ├── README.md
+│   ├── {classical,unet,fcn}/predictions/  # 대표 Test 예측
+│   ├── evaluation/                       # 대표 평가 및 FCN 추가 실험
+│   └── integration/official-20261203/    # Classical·U-Net 후보 평가 및 출처 기록
 │
 ├── data/
 │   ├── README.md
@@ -135,6 +141,8 @@ lung-segmentation/
 │   │   │   └── rightMask/
 │   │   └── ClinicalReadings/
 │   │
+│   ├── Montgomery_Validation/  # 병합 마스크와 기존 검증 기록, Git 제외
+│   ├── split_backup/           # 기존 분할 백업, Git 제외
 │   ├── processed/              # 전처리 후 생성, Git 제외
 │   │   ├── train/
 │   │   │   ├── images/
@@ -172,9 +180,11 @@ lung-segmentation/
 
 `data/MontgomerySet`과 `data/processed`는 GitHub에 포함되지 않으며, 직접 준비하거나 프로그램으로 생성합니다.
 
-모델별 폴더는 공동 개발을 위한 기본 구조입니다. 현재 README만 존재하는 폴더는 기능 구현 완료를 의미하지 않습니다.
+모델별 실행은 [Classical](classical/README.md), [U-Net](models/unet/README.md), [FCN](models/fcn/README.md)을 참고합니다. 입출력 규격은 [데이터 및 평가 규격](docs/data-contract.md)에 있습니다.
 
 ---
+
+발표용 로컬 ZIP과 이를 검증하는 도구는 별도로 관리합니다.
 
 ## 5. 개발 환경 준비
 
@@ -193,6 +203,13 @@ Python과 pip가 설치된 환경에서 다음 명령어를 실행합니다.
 
 ```powershell
 python -m pip install -r requirements.txt
+```
+
+대시보드 또는 모델 추론·학습이 필요하면 해당 의존성도 설치합니다. 저장된 결과를 대시보드에서 보는 데는 PyTorch가 필요하지 않습니다.
+
+```powershell
+python -m pip install -r requirements/dashboard.txt
+python -m pip install -r requirements/deep-learning.txt
 ```
 
 데이터 전처리에는 다음 라이브러리를 사용합니다.
@@ -214,13 +231,13 @@ Windows에서 Python 또는 Conda 환경을 여러 개 사용하는 경우, 실�
 
 ## 6. 원본 데이터 다운로드 및 배치
 
-공식 데이터셋을 다운로드한 뒤 압축을 해제하고, 다음 구조에 맞춰 배치합니다.
+[NLM 공식 다운로드](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Montgomery-County-CXR-Set/MontgomerySet/index.html)에서 받은 데이터의 압축을 로컬에서 해제하고 다음 구조에 맞춰 배치합니다.
 
 ```text
 data/
 └── MontgomerySet/
     ├── CXR_png/
-    │   ├── MCUCXR_0001_0.png
+    │   ├── <영상 파일>.png
     │   └── ...
     │
     ├── ManualMask/
@@ -309,7 +326,7 @@ python prepare_dataset.py
 
 이 명령어는 원본 데이터와 확정 분할 목록을 사용해 전처리 파일을 생성합니다.
 
-이미 `data/processed`가 존재하는 경우에는 기존 데이터를 덮어쓰지 않고 다음 명령어로 비교합니다.
+공식 `data/processed`가 이미 준비돼 있으면 전처리를 건너뜁니다. 원본 기반 픽셀 재현성을 따로 확인해야 할 때만 다음 읽기 전용 비교를 실행합니다.
 
 ```powershell
 python prepare_dataset.py --check-existing
@@ -362,8 +379,8 @@ python prepare_dataset.py --check-existing
 
 | 환자 그룹 | 영상 | 최종 분할 |
 |---|---|---|
-| 1 | MCUCXR_0113_1, MCUCXR_0117_1 | Test |
-| 2 | MCUCXR_0162_1, MCUCXR_0166_1, MCUCXR_0170_1 | Train |
+| 1 | 2장 | Test |
+| 2 | 3장 | Train |
 
 수정 과정에서 영상 2장의 배치를 변경했으며, 기존 96/21/21 분할 개수를 유지했습니다.
 
@@ -410,12 +427,6 @@ python verify_final_dataset.py
 
 [영상 검사] 읽기·형식 검사 완료: 138/138쌍
 [환자 검사] 판독문 138개 / 연결 4건 / 그룹 135개
-
-동일 환자 그룹:
-MCUCXR_0113_1, MCUCXR_0117_1 -> test
-
-동일 환자 그룹:
-MCUCXR_0162_1, MCUCXR_0166_1, MCUCXR_0170_1 -> train
 
 [환자 검사] 확인된 누수 그룹: 0
 
@@ -490,11 +501,11 @@ results/
 
 ---
 
-## 12. 성능 평가 계획
+## 12. 성능 평가 및 결과 조회
 
 ### 정량적 평가
 
-다음 지표를 사용해 세 방법의 결과를 비교할 예정입니다.
+다음 지표로 세 방법의 결과를 비교합니다.
 
 | 지표 | 설명 |
 |---|---|
@@ -520,7 +531,53 @@ Dice와 IoU는 동일한 정답 마스크와 테스트 영상을 기준으로 �
 
 성공 사례와 실패 사례를 구분하여 개선 가능한 원인을 분석합니다.
 
-**실제 모델 성능값은 아직 산출되지 않았으며, 구현·평가 완료 후 추가합니다.**
+### Montgomery 공통 평가 결과
+
+공식 96/21/21 분할과 256×256 처리본을 사용했습니다. Validation과 Test 열은 각각 공식 21장에 대한 이미지별 Dice·IoU 산술평균입니다.
+
+| 후보 | Validation Dice / IoU | Test Dice / IoU | 대시보드 |
+| --- | ---: | ---: | --- |
+| Classical baseline | 0.462501 / 0.331721 | 미실행 | |
+| Classical Improved V3 | 0.757402 / 0.622088 | 0.800017 / 0.669781 | 대표 |
+| U-Net baseline (epoch 36) | 0.968595 / 0.940092 | 0.976696 / 0.954551 | 공통 평가 기준 대표 |
+| U-Net improved (epoch 40) | 0.968195 / 0.939493 | 0.975929 / 0.953070 | |
+| FCN (threshold 0.5) | 별도 학습 기록 | 0.977850 / 0.956733 | 기존 공식 결과 |
+
+Classical과 U-Net은 반올림 전 공식 Validation 평균 Dice로 후보를 선택했습니다. 정확히 동률이면 baseline을 선택하며 Test 성능으로 대표를 다시 고르지 않습니다. Classical V2는 소스 미확보로 공식 평가를 하지 않았고, Classical baseline Test도 미실행입니다. U-Net은 제출 체크포인트를 CPU에서 엄격하게 로드하고 sigmoid 확률 0.5 이상을 전경으로 재추론했습니다. 표는 공통 평가 `summary.json`의 값을 소수점 여섯 자리로 반올림한 것입니다. FCN은 기존 0.5 공식 평가를 유지합니다.
+
+**U-Net 제출 분할 목록 일치 확인 · 학습 당시 입력 직접 증빙 미확보.** 제출 `train.txt`(96장)와 `val.txt`(21장)는 공식 Train·Validation과 파일명 집합, 줄 순서, SHA-256이 일치합니다. 공식 Test 21장을 포함한 분할 간 파일명 교집합은 0건이며, 138개 판독문에서 확인 가능한 135개 환자 그룹 중 여러 분할에 걸친 그룹은 0건입니다.
+
+제출 로그는 두 버전 모두 50 epochs입니다. 저장 epoch의 로그상 Validation Dice는 baseline 36/50에서 0.9718, improved 40/50에서 0.9731입니다. 이 과거 로그값은 위 공식 Validation 재평가와 별도입니다.
+
+공식 비교에서 baseline은 현재 공통 평가 기준 대표로 유지합니다. 학습 당시의 분할 독립성을 확정하려면 두 실행 각각에서 실제 사용한 Train·Validation 목록과 전처리 입력을 체크포인트에 연결하는 직접 증빙이 필요합니다. 당시 Dice와 공식 Validation Dice의 차이는 baseline −0.0032155718, improved −0.0049220680이며 원인은 미확인입니다. 체크포인트별 상세 수치는 [U-Net 문서](models/unet/README.md)에 기록했습니다.
+
+#### 저장된 결과와 실행 명령
+
+로컬 `results/integration/official-20261203/`에는 Classical·U-Net 후보별 `<model>/<variant>/<val 또는 test>/{predictions,evaluation}/`, U-Net 학습 기록 CSV, 제출 파일과 공식 분할의 SHA-256을 기록한 `provenance.json`이 있습니다. 대표 Test 평가의 `summary.json`·`per_image_metrics.csv`·오류 지도·오버레이는 `results/evaluation/{classical,unet,fcn}/`에 있습니다.
+
+루트에서 개별 Test 평가를 다시 실행할 때는 기존 공식 결과를 보존하도록 별도 새 경로를 지정합니다. 다른 모델은 `--model`과 출력 경로를 함께 바꿉니다.
+
+```powershell
+python -m evaluation.evaluate --model classical --output-dir results/evaluation/recheck-classical
+```
+
+Validation 평가에는 `--gt-dir data/processed/val/masks --image-dir data/processed/val/images --split-file data/splits/val.txt --split val`과 후보 예측 경로(`--pred-dir`), 새 출력 경로(`--output-dir`)를 지정합니다. 세부 옵션은 [공통 평가 문서](evaluation/README.md)에 있습니다.
+
+```powershell
+python -m dashboard.app
+```
+
+이 브랜치에서 제공하는 [통합 대시보드](http://127.0.0.1:5000/)를 엽니다. FCN 추가 실험 화면과 실행 코드는 로컬 검토본에서 관리합니다. 이미 준비된 결과를 조회할 때는 평가 재실행이 필요 없습니다. 상세 연결 방법은 [대시보드 문서](dashboard/README.md)에 있습니다.
+
+#### FCN 임계값 추가 실험 및 해석 범위
+
+별도 CPU 실험에서 공식 Validation으로 0.55를 골랐습니다. 같은 실행의 Test에서 0.50 → 0.55로 바꾸면 Dice는 0.977846 → 0.977976, IoU는 0.956725 → 0.956967입니다. Dice +0.000130, IoU +0.000243으로 변화가 작으며 FP는 1,107픽셀 감소하고 FN은 1,072픽셀 증가했습니다. 출처는 로컬 `results/evaluation/fcn_threshold/threshold_experiment/summary.json`입니다.
+
+재현 상태는 `PASS_WITH_WARNING`입니다. Test 참조 최대 편차 약 0.000218은 엄격 허용치 0.0001을 넘었으며 완화 허용치 0.0005 이내입니다. 공식 비교는 기존 0.5 평가를 사용합니다. 별도 [FCN 3시드 실험](models/fcn/README.md)의 증강 평균 Test Dice는 **0.978043**입니다. 공식 Augmentation 시드 42·epoch 44·0.50은 **0.977850**으로 유지합니다.
+
+공통 CPU 평균은 별도 실행에서 Classical 0.755, U-Net 1,007.937, FCN 673.326 ms/장으로 측정했습니다. [평가 출처와 한계](docs/evaluation-provenance.md) · [외부 출처 및 담당별 AI 고지](THIRD_PARTY_NOTICES.md)
+
+Montgomery 단일 데이터셋과 Test 21장에 한정되며 외부 검증과 통계 검정은 수행하지 않았습니다. 공통 CPU 처리시간은 같은 하드웨어와 측정 범위에서 별도로 측정했으며, 다른 장치에서의 일반화는 확인하지 않았습니다.
 
 ---
 
@@ -553,6 +610,8 @@ GitHub Pull Request 작성 시 `.github/pull_request_template.md`를 활용합�
 
 `.gitignore`를 이용해 원본 및 생성 이미지, 모델 가중치와 개발 환경 파일을 Git 추적 대상에서 제외합니다.
 
+체크포인트와 팀원 제출 아카이브, 통합 원본 결과는 로컬에 둡니다. `.gitignore`는 새 파일에 적용되며 이미 추적된 파일과 기존 이력은 그대로 남습니다. 공통 평가의 공유용 집계는 [평가 출처 요약](docs/evaluation-provenance.md)에 있습니다.
+
 **Private 저장소라도 의료영상 데이터는 업로드하지 않습니다.**
 
 ---
@@ -568,20 +627,20 @@ GitHub Pull Request 작성 시 `.github/pull_request_template.md`를 활용합�
 - 96/21/21 고정 분할
 - 데이터 재현성 및 무결성 검증
 
-### Phase 2. 모델별 독립 개발 — 예정
+### Phase 2. 모델별 독립 개발 — 완료
 
 - 고전 영상처리 기반 분할 구현
 - U-Net 학습 및 예측
 - FCN 학습 및 예측
 
-### Phase 3. 공통 평가 — 예정
+### Phase 3. 공통 평가 — 완료 · U-Net 제출 분할 목록 일치 확인 · 학습 당시 입력 직접 증빙 미확보
 
 - Dice·IoU 계산 모듈
 - 모델별 성능 CSV 생성
-- 처리 시간 및 파라미터 수 비교
+- 별도 공통 CPU 벤치마크 완료
 - 오류 지도 생성
 
-### Phase 4. 시각화 및 개선 실험 — 예정
+### Phase 4. 시각화 및 개선 실험 — 대시보드 연결 완료
 
 - Flask 대시보드 구축
 - 모델별 예측 및 정답 비교
@@ -599,6 +658,10 @@ GitHub Pull Request 작성 시 `.github/pull_request_template.md`를 활용합�
 ---
 
 ## 15. 참고자료
+
+- [데이터셋·모델·알고리즘 참고문헌](REFERENCES.md)
+- [의존성과 외부 코드·가중치 고지 초안](THIRD_PARTY_NOTICES.md)
+- [공통 평가 출처 요약](docs/evaluation-provenance.md)
 
 - [U.S. National Library of Medicine — Tuberculosis Chest X-ray Datasets](https://lhncbc.nlm.nih.gov/LHC-publications/pubs/TuberculosisChestXrayDatasets.html)
 - [PyTorch 공식 문서](https://docs.pytorch.org/docs/stable/index.html)

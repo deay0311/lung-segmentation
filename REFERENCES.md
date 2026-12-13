@@ -1,0 +1,22 @@
+# 참고문헌과 출처
+
+## Montgomery County CXR Set
+
+NLM/NIH와 Montgomery County 보건 당국이 구축한 흉부 X선 138장과 좌우 폐 마스크를 사용했습니다. NLM 공식 README는 연구그룹·기관 외부 공유를 삼가고 새 요청과 데이터 오류를 NLM에 전달하며, 결과물에 NLM/NIH를 표시하고 아래 두 편을 인용하도록 요청합니다. 배포 페이지는 데이터셋 논문을 추가로 지정합니다. 수업 안내서 7절은 GitHub에 데이터 자체를 올리는 것을 금지합니다. Private 예외와 팀이 만든 사례 파일명 목록의 공유 명시 허가는 확인되지 않았습니다. [NLM 이용 조건](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Montgomery-County-CXR-Set/MontgomerySet/NLM-MontgomeryCXRSet-ReadMe.pdf) · [공식 다운로드](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Montgomery-County-CXR-Set/MontgomerySet/index.html) · [공식 배포 안내](https://lhncbc.nlm.nih.gov/LHC-publications/pubs/TuberculosisChestXrayDatasets.html)
+
+1. Candemir S, et al. (2014). Lung segmentation in chest radiographs using anatomical atlases with nonrigid registration. *IEEE Transactions on Medical Imaging*, 33(2), 577–590. DOI 10.1109/TMI.2013.2290491. [NLM 서지](https://pubmed.ncbi.nlm.nih.gov/24239990/)
+2. Jaeger S, et al. (2014). Automatic tuberculosis screening using chest radiographs. *IEEE Transactions on Medical Imaging*, 33(2), 233–245. DOI 10.1109/TMI.2013.2284099. [NLM 서지](https://pubmed.ncbi.nlm.nih.gov/24108713/)
+3. Jaeger S, Candemir S, Antani S, Wáng YX, Lu PX, Thoma G. (2014). Two public chest X-ray datasets for computer-aided screening of pulmonary diseases. *Quantitative Imaging in Medicine and Surgery*, 4(6), 475–477. DOI 10.3978/j.issn.2223-4292.2014.11.20. [NLM 서지](https://pubmed.ncbi.nlm.nih.gov/25525580/)
+
+TB 소견 주석을 사용한 경우 Rajaraman S, Folio LR, Dimperio J, Alderson PO, Antani SK (2021), *Diagnostics*, 11(4), 616, DOI 10.3390/diagnostics11040616을 추가합니다. 이 프로젝트의 정답은 좌우 폐 마스크이며 TB 소견 주석 사용 근거는 미확인입니다. [NLM 인용 안내](https://lhncbc.nlm.nih.gov/LHC-publications/pubs/TuberculosisChestXrayDatasets.html)
+
+## 방법론 참고문헌
+
+- **Classical.** Otsu N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66. DOI 10.1109/TSMC.1979.4310076. Zuiderveld K. (1994). Contrast limited adaptive histogram equalization. In P. S. Heckbert (Ed.), *Graphics Gems IV*, 474–485. 구현은 OpenCV의 CLAHE, Gaussian blur, 역 Otsu, 형태학 연산, 연결요소를 사용합니다. 논문 직접 참고 여부와 외부 코드 출처는 담당자 확인 대기입니다. [Otsu DOI, 출판사 본문 접근 제한](https://doi.org/10.1109/TSMC.1979.4310076) · [CLAHE 출판사 목차, 본문 열람 미확인](https://www.sciencedirect.com/book/9780123361561/graphics-gems-iv) · [OpenCV 형태학 API](https://docs.opencv.org/4.x/d9/d61/tutorial_py_morphological_ops.html)
+- **U-Net.** Ronneberger O, Fischer P, Brox T. (2015). U-Net: Convolutional Networks for Biomedical Image Segmentation. *MICCAI*, 234–241. DOI 10.1007/978-3-319-24574-4_28. 실제 모델은 PyTorch의 수축·확장 경로와 skip 연결을 사용합니다. 담당자는 외부 구현 코드와 생성형 AI를 사용하지 않았다고 밝혔습니다. 그 진술 및 논문 직접 참고 여부는 독립 검증하지 않았습니다. [Springer 원논문](https://link.springer.com/chapter/10.1007/978-3-319-24574-4_28)
+- **FCN과 백본.** Long J, Shelhamer E, Darrell T. (2015). Fully Convolutional Networks for Semantic Segmentation. *CVPR*, 3431–3440. DOI 10.1109/CVPR.2015.7298965. He K, Zhang X, Ren S, Sun J. (2016). Deep Residual Learning for Image Recognition. *CVPR*, 770–778. DOI 10.1109/CVPR.2016.90. 실제 구현은 torchvision FCN-ResNet50의 DEFAULT(= COCO_WITH_VOC_LABELS_V1)를 초기값으로 쓰고 주·보조 헤드 마지막 층을 각각 1채널로 교체해 미세조정합니다. [FCN 원논문](https://www.cv-foundation.org/openaccess/content_cvpr_2015/html/Long_Fully_Convolutional_Networks_2015_CVPR_paper.html) · [ResNet 원논문](https://openaccess.thecvf.com/content_cvpr_2016/html/He_Deep_Residual_Learning_CVPR_2016_paper.pdf) · [torchvision 모델](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.segmentation.fcn_resnet50.html)
+- **평가.** Dice LR. (1945). Measures of the Amount of Ecologic Association Between Species. *Ecology*, 26(3), 297–302. 프로젝트의 Dice와 IoU는 이진 마스크의 픽셀 TP, FP, FN으로 계산합니다. [Dice 원전 DOI](https://doi.org/10.2307/1932409)
+
+공통 전처리·평가에는 OpenCV·NumPy, 학습에는 PyTorch·torchvision·Pillow, 대시보드에는 Flask·Jinja·Werkzeug와 브라우저 DOM/SVG, 테스트에는 pytest가 사용됩니다. [제3자 고지 초안](THIRD_PARTY_NOTICES.md) · [공유용 평가 기록](docs/evaluation-provenance.md)
+
+공식 라이브러리 문서입니다. [OpenCV](https://docs.opencv.org/4.x/) · [PyTorch](https://docs.pytorch.org/docs/stable/index.html) · [NumPy](https://numpy.org/doc/stable/) · [Pillow](https://pillow.readthedocs.io/en/stable/) · [Flask](https://flask.palletsprojects.com/) · [Jinja](https://jinja.palletsprojects.com/) · [Werkzeug](https://werkzeug.palletsprojects.com/) · [pytest](https://docs.pytest.org/)

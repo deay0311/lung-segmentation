@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ config.DATASET }} CXR Lung Segmentation Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+  <script src="{{ url_for('static', filename='js/index.js') }}" defer></script>
+</head>
+<body>
+{% macro tile(label, src, waiting=false, kind='') %}
+  <figure class="tile">
+    <figcaption>{{ label }}</figcaption>
+    {% if src %}
+      <div class="image-frame">
+        <a class="image-link" href="{{ src }}" aria-label="{{ label }} 확대">
+          <img src="{{ src }}" alt="{{ label }}" width="256" height="256"{% if kind %} data-source="{{ kind }}"{% endif %}>
+        </a>
+        <span class="image-loading" role="status" hidden>영상 로딩 중</span>
+        <span class="unavailable image-failed" role="status" hidden>영상을 불러올 수 없습니다.</span>
+      </div>
+    {% else %}
+      <div class="unavailable">{{ '결과 대기 중' if waiting else '이미지 없음' }}</div>
+    {% endif %}
+  </figure>
+{% endmacro %}
+{% macro overlay(label, kind, source, fallback, waiting) %}
+  <figure class="tile">
+    <figcaption>{{ label }}</figcaption>
+    {% if original and source %}
+      <div class="image-frame overlay-frame" data-overlay="{{ kind }}">
+        <canvas width="256" height="256" role="img" aria-label="{{ label }}" hidden></canvas>
+        {% if fallback %}<img src="{{ fallback }}" alt="저장된 오류 오버레이" width="256" height="256">{% endif %}
+        <span class="unavailable overlay-status" role="status"{% if fallback %} hidden{% endif %}>오버레이를 보려면 JavaScript를 사용하세요.</span>
+      </div>
+    {% else %}
+      {% if fallback %}<img src="{{ fallback }}" alt="{{ label }}" width="256" height="256">
+      {% else %}<div class="unavailable">{{ '결과 대기 중' if waiting else '이미지 없음' }}</div>{% endif %}
+    {% endif %}
+  </figure>
+{% endmacro %}
+<header class="hero">
+  <div class="shell">
+    <h1>Lung Segmentation Analysis</h1>
+    <p>Classical vs U-Net vs FCN</p>
+    <ul class="context">
+      <li>데이터셋 <strong>{{ config.DATASET }} CXR</strong></li>
+      <li>분할 <strong>{{ config.SPLIT|capitalize }}</strong></li>
+      <li>테스트 영상 <strong>{{ data.names|length }}장</strong></li>
+      <li>평가 가능 <strong>{{ data.summaries|length }} / {{ data.models|length }} 모델</strong></li>
+      <li>{{ '기본 데이터 확인 필요' if data.messages else '기본 데이터 로드 완료' }}</li>
+    </ul>
+  </div>
+</header>
+<main class="shell">
+  {% if data.messages %}
+  <ul class="alerts" role="status">{% for message in data.messages %}<li>{{ message }}</li>{% endfor %}</ul>
+  {% endif %}
+  <section aria-labelledby="summary-title">
+    <h2 id="summary-title">모델 요약</h2>
+    <div class="model-grid">
+    {% for name, info in data.models.items() %}
+      <article class="card model-card model-{{ name }}">
+        <div class="model-heading">
+          <h3>{{ info.label }}</h3>
+          <span class="status status-{{ info.state }}">{{ {'ready': '결과 준비 완료', 'missing': '결과 없음'}.get(info.state, '결과 오류') }}</span>
+        </div>
+        {% if name in data.summaries %}
+          {% set summary = data.summaries[name] %}
+          <dl class="stats">
+            <div><dt>평균 Dice</dt><dd>{{ '%.4f'|format(summary.mean_dice) }}</dd><dt>표준편차</dt><dd>{{ '%.4f'|format(summary.std_dice) }}</dd></div>
+            <div><dt>평균 IoU</dt><dd>{{ '%.4f'|format(summary.mean_iou) }}</dd><dt>표준편차</dt><dd>{{ '%.4f'|format(summary.std_iou) }}</dd></div>
+          </dl>
+          <p>평가 {{ summary.image_count }}장</p>
+        {% elif info.state == 'missing' %}
+          <p class="waiting">결과 대기 중</p>
+        {% else %}
+          <p class="muted">{{ info.message }}</p>
+        {% endif %}
+        {% if info.prediction_count %}<p class="muted">연결된 예측 {{ info.prediction_count }} / {{ data.names|length }}장</p>{% endif %}
+      </article>
+    {% endfor %}
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="chart-title">
+    <h2 id="chart-title">모델 성능 비교</h2>
+    {% if data.summaries %}
+      <ul class="legend chart-legend"><li><i class="solid"></i> 평균 Dice</li><li><i class="striped"></i> 평균 IoU</li></ul>
+      {% for name, summary in data.summaries.items() %}
+        <div class="chart-group model-{{ name }}">
+          <h3>{{ data.models[name].label }}</h3>
+          {% for metric, label in (('dice', 'Dice'), ('iou', 'IoU')) %}
+            {% set score = summary['mean_' ~ metric] %}
+            <div class="chart-row {{ metric }}">
+              <span>{{ label }}</span>
+              <progress max="1" value="{{ score }}" aria-label="{{ data.models[name].label }} 평균 {{ label }}"></progress>
+              <strong>{{ '%.4f'|format(score) }}</strong>
+            </div>
+          {% endfor %}
+        </div>
+      {% endfor %}
+      <div class="axis" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></div>
+    {% else %}
+      <p class="muted">비교할 평가 결과가 없습니다.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" id="cases" aria-labelledby="cases-title">
+    <h2 id="cases-title">영상별 비교</h2>
+    {% if filename %}
+    <form method="get" action="{{ url_for('index') }}#cases" class="controls">
+      <label>테스트 영상 ({{ position }} / {{ data.names|length }})
+        <select name="image">{% for name in data.names %}<option value="{{ name }}"{% if filename == name %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      </label>
+      <label>모델
+        <select name="model">{% for name, info in data.models.items() %}<option value="{{ name }}"{% if model == name %} selected{% endif %}>{{ info.label }}</option>{% endfor %}</select>
+      </label>
+      <label>비교 모델
+        <select name="compare"{% if model not in data.summaries or data.summaries|length < 2 %} disabled{% endif %}>
+          <option value="">선택 안 함</option>
+          {% for name in data.summaries if name != model %}<option value="{{ name }}"{% if compare == name %} selected{% endif %}>{{ data.models[name].label }}</option>{% endfor %}
+        </select>
+      </label>
+      <input type="hidden" name="sort" value="{{ sort }}">
+      <button type="submit">보기</button>
+    </form>
+    <nav class="case-nav" aria-label="테스트 영상 이동">
+      {% if previous %}<a class="button secondary" href="{{ url_for('index', image=previous, model=model, compare=compare, sort=sort, _anchor='cases') }}">이전 영상</a>{% else %}<span class="button disabled">이전 영상</span>{% endif %}
+      {% if following %}<a class="button secondary" href="{{ url_for('index', image=following, model=model, compare=compare, sort=sort, _anchor='cases') }}">다음 영상</a>{% else %}<span class="button disabled">다음 영상</span>{% endif %}
+    </nav>
+    <div class="common-images">{{ tile('원본 X선', original, kind='original') }}{{ tile('정답 마스크', ground_truth) }}</div>
+    <div class="overlay-control" hidden>
+      <label for="overlay-opacity">오버레이 불투명도 <output for="overlay-opacity" id="opacity-value">50%</output></label>
+      <input id="overlay-opacity" type="range" min="0" max="100" value="50">
+    </div>
+    <h3 class="legend-title">오류 지도 범례</h3>
+    <ul class="legend" aria-label="오류 지도 색상">
+      <li><i class="tp"></i><span><strong>TP</strong> 정답과 예측 모두 폐 영역</span></li>
+      <li><i class="fp"></i><span><strong>FP</strong> 배경을 폐로 예측</span></li>
+      <li><i class="fn"></i><span><strong>FN</strong> 예측에서 누락한 폐 영역</span></li>
+      <li><i class="tn"></i><span><strong>TN</strong> 정답과 예측 모두 배경</span></li>
+    </ul>
+    <div class="comparison{% if compare %} paired{% endif %}">
+    {% for current, items in panels.items() %}
+      <article class="result">
+        <h3>{{ data.models[current].label }}</h3>
+        {% if current in data.metrics %}
+          {% set score = data.metrics[current][filename] %}
+          <dl class="case-stats">
+            {% for key in ('dice', 'iou', 'tp', 'fp', 'fn', 'tn') %}
+              <div><dt>{{ 'IoU' if key == 'iou' else key|upper }}</dt><dd>{{ '%.4f'|format(score[key]) if key in ('dice', 'iou') else score[key] }}</dd></div>
+            {% endfor %}
+          </dl>
+        {% else %}
+          <p class="muted">{{ data.models[current].message }}</p>
+        {% endif %}
+        {% set waiting = data.models[current].state == 'missing' %}
+        {% if current in data.metrics and none in items.values() %}<p class="muted">데이터 불완전 — 일부 결과 이미지가 없습니다.</p>{% endif %}
+        <div class="result-images">
+          {{ tile('예측 마스크', items.prediction, waiting, 'prediction') }}
+          {{ overlay('예측 마스크 오버레이', 'prediction', items.prediction, none, waiting) }}
+          {{ tile('FP/FN 오류 지도', items.error, waiting, 'error') }}
+          {{ overlay('FP/FN 오류 오버레이', 'error', items.error, items.overlay, waiting) }}
+          {{ tile('전체 분류 지도', items.classification, waiting) }}
+        </div>
+      </article>
+    {% endfor %}
+    </div>
+    {% else %}
+      <p class="muted">선택할 테스트 영상이 없습니다.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" id="metrics" aria-labelledby="table-title">
+    <h2 id="table-title">이미지별 성능 · {{ data.models[model].label }}</h2>
+    {% if rows %}
+    <form method="get" action="{{ url_for('index') }}#metrics" class="controls">
+      <input type="hidden" name="image" value="{{ filename }}">
+      <input type="hidden" name="model" value="{{ model }}">
+      <input type="hidden" name="compare" value="{{ compare }}">
+      <label>정렬 <select name="sort">{% for value, (label, _, _) in sorts.items() %}<option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <button type="submit">정렬 적용</button>
+    </form>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="이미지별 성능 표">
+      <table>
+        <thead><tr><th scope="col">파일명</th><th scope="col">모델</th><th scope="col">Dice</th><th scope="col">IoU</th><th scope="col">TP</th><th scope="col">FP</th><th scope="col">FN</th><th scope="col">TN</th><th scope="col">전체 픽셀</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          <tr{% if row.filename == filename %} class="current"{% endif %}>
+            <th scope="row"><a href="{{ url_for('index', image=row.filename, model=model, compare=compare, sort=sort, _anchor='cases') }}">{{ row.filename }}</a></th>
+            <td>{{ data.models[model].label }}</td><td>{{ '%.4f'|format(row.dice) }}</td><td>{{ '%.4f'|format(row.iou) }}</td>
+            <td>{{ row.tp }}</td><td>{{ row.fp }}</td><td>{{ row.fn }}</td><td>{{ row.tn }}</td><td>{{ row.total_pixels }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="muted">{{ data.models[model].message }}</p>
+    {% endif %}
+  </section>
+
+  <section class="card" id="failures" aria-labelledby="lowest-title">
+    <h2 id="lowest-title">실패 사례 분석</h2>
+    {% if lowest %}
+      <nav class="case-nav" aria-label="하위 사례 정렬 기준">
+        {% for key, label in (('dice', 'Dice'), ('iou', 'IoU')) %}
+        <a class="button {{ 'secondary' if key != failure_metric else '' }}"{% if key == failure_metric %} aria-current="true"{% endif %}
+           href="{{ url_for('index', image=filename, model=model, compare=compare, sort=key ~ '_asc', _anchor='failures') }}">{{ label }} 하위 {{ lowest|length }}장</a>
+        {% endfor %}
+      </nav>
+      <ul class="lowest">
+        {% for row in lowest %}
+        <li><a href="{{ url_for('index', image=row.filename, model=model, compare=compare, sort=sort, _anchor='cases') }}">{{ row.filename }}</a>
+          <span>{{ data.models[row.model].label }}</span>
+          <span>Dice <strong>{{ '%.4f'|format(row.dice) }}</strong> · IoU <strong>{{ '%.4f'|format(row.iou) }}</strong></span>
+          <span>FP <strong>{{ row.fp }}</strong> · FN <strong>{{ row.fn }}</strong></span>
+          <span class="error-balance">{{ 'FP가 더 많음' if row.fp > row.fn else 'FN이 더 많음' if row.fn > row.fp else 'FP·FN 없음' if row.fp == 0 else 'FP·FN 픽셀 수 동일' }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="muted">FP는 과다 분할, FN은 폐 영역 누락 픽셀 수입니다.</p>
+    {% else %}
+      <p class="muted">분석할 평가 결과가 없습니다.</p>
+    {% endif %}
+  </section>
+</main>
+<dialog id="image-zoom" aria-labelledby="zoom-title">
+  <form method="dialog"><button type="submit" autofocus>닫기</button></form>
+  <h2 id="zoom-title">영상 확대</h2>
+  <img alt="">
+</dialog>
+</body>
+</html>
